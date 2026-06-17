@@ -1,0 +1,53 @@
+# Common legal-form / organizational abbreviations removed as standalone tokens
+# Russian legal forms
+ооо
+оао
+зао
+пао
+ао
+нао
+ип
+гуп
+муп
+фгуп
+ано
+нко
+нпо
+нпп
+окб
+кб
+тд
+гк
+
+# Russian generic org words occurring as boilerplate around names
+фирма
+компания
+корпорация
+концерн
+холдинг
+предприятие
+объединение
+
+# Western legal forms
+ltd
+llc
+llp
+gmbh
+inc
+corp
+co
+ag
+sa
+sarl
+srl
+spa
+bv
+nv
+plc
+oy
+ab
+kg
+kft
+sro
+pte
+pty
