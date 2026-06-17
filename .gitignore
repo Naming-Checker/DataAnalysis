@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 *.egg-info/
 *.pyc
+*.sql
 build/
+data/
 dist/
 models/
