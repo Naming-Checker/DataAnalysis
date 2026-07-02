@@ -1,0 +1,27 @@
+paths:
+    raw_dir: "data/raw"
+    processed_dir: "data/processed"
+    artifacts_dir: "artifacts"
+    models_dir: "models"
+
+semantic:
+    model_path: "models/LaBSE"
+    device: "auto"
+    batch_size: 256
+    max_length: 64
+
+search:
+    stage_a_top_k: 2000
+    top_n: 200
+
+formula:
+    alpha: 0.80
+
+    weights:
+        string: 0.35
+        phonetic: 0.30
+        containment: 0.25
+        semantic: 0.10
+
+    sem_c0: 0.65
+    sem_c1: 0.93
