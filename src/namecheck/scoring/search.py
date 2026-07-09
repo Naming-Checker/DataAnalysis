@@ -32,6 +32,18 @@ from namecheck.scoring.channels import (
 )
 from namecheck.scoring.combine import ChannelScores, combine
 
+# Alias provenance from most to least canonical, used to break score ties:
+# the registered main form outranks variant-list entries, which outrank
+# script runs and description-derived aliases
+_KIND_RANK = {
+    "main": 0,
+    "variant": 1,
+    "latin": 2,
+    "cyrillic": 2,
+    "extracted": 3,
+    "desc": 4,
+}
+
 
 @lru_cache(maxsize=500_000)
 def _segs_of(ipa: str) -> tuple[str, ...]:
@@ -101,6 +113,15 @@ class Searcher:
         encoder: SemanticEncoder,
         cfg: AppConfig,
     ):
+        dim = int(index.embeddings.shape[1])
+        if encoder.dim != dim:
+            built_with = index.manifest.get("model_path", "an unknown model")
+            raise ValueError(
+                f"encoder produces {encoder.dim}-dim embeddings but the index "
+                f"holds {dim}-dim embeddings built with '{built_with}'; query "
+                "with that model or rebuild the index via scripts/build_index.py"
+            )
+
         self.index = index
         self.encoder = encoder
         self.cfg = cfg
@@ -109,6 +130,10 @@ class Searcher:
 
         # Precompute 4-character prefixes for the containment channel
         self._prefix4 = np.array([a.replace(" ", "")[:4] for a in index.aliases])
+
+        self._kind_rank = np.array(
+            [_KIND_RANK.get(k, 5) for k in index.kind], dtype=np.int8
+        )
 
     def _semantic_sims(self, query_norm: str) -> np.ndarray:
         """Return cosine similarities to every indexed embedding"""
@@ -329,11 +354,32 @@ class Searcher:
             score = combine(ch, cfg.formula)
             tm = int(self.index.trademark_id[i])
 
-            if tm not in best or score > best[tm][0]:
+            prev = best.get(tm)
+            if (
+                prev is None
+                or score > prev[0]
+                or (score == prev[0] and self._kind_rank[i] < self._kind_rank[prev[1]])
+            ):
                 best[tm] = (score, int(i), ch)
 
-        # Convert the best alias for each trademark into the public result format
-        ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:top_n]
+        # Shared identical aliases make exact score ties common; deterministic
+        # keys put registered main forms first, then marks whose displayed
+        # name is closest in length to the query (an exact "КУЛЬТ" above
+        # "КОФЕ КУЛЬТ", whose generic word is cleaned away from the alias),
+        # instead of leaving the tie order to index position
+        q_len = len(qn)
+
+        def rank_key(kv):
+            score, i, _ = kv[1]
+            return (
+                -score,
+                self._kind_rank[i],
+                abs(len(self.index.display_name[i]) - q_len),
+                abs(len(self.index.aliases[i]) - q_len),
+                i,
+            )
+
+        ranked = sorted(best.items(), key=rank_key)[:top_n]
 
         out = []
         for tm, (score, i, ch) in ranked:
