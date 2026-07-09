@@ -34,7 +34,23 @@ class NamingChecker:
         cfg = AppConfig.load(config_path)
         dev = _resolve_device(device or cfg.semantic.device)
         index = load_index(artifacts_dir or cfg.paths.artifacts_dir, device=dev)
-        encoder = SemanticEncoder(str(cfg.semantic.model_path), device=dev)
+
+        # Query embeddings are only comparable to index embeddings produced by
+        # the same model, so the encoder follows the manifest of the loaded
+        # index; cfg.semantic.model_path selects the model only at build time
+        model_path = index.manifest.get("model_path") or str(cfg.semantic.model_path)
+        if not Path(model_path).exists():
+            raise FileNotFoundError(
+                f"index at '{artifacts_dir or cfg.paths.artifacts_dir}' was built "
+                f"with '{model_path}' (see manifest.json), which is missing on "
+                "disk; restore the model or rebuild via scripts/build_index.py"
+            )
+
+        encoder = SemanticEncoder(
+            model_path,
+            device=dev,
+            prefix=index.manifest.get("encoder_prefix", ""),
+        )
         return cls(Searcher(index, encoder, cfg), cfg)
 
     def search(
